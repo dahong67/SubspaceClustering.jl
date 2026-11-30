@@ -43,33 +43,33 @@ end
     kas(X::AbstractMatrix{<:Number}, d::AbstractVector{<:Integer};
         maxiters = 100,
         rng = default_rng(),
-        init = [(randsubspace(rng, float(eltype(X)), size(X, 1), di), zeros(float(eltype(X)), size(X, 1))) for di in d],
+        init = [(randsubspace(rng, float(eltype(X)), size(X, 1), di), zeros(float(eltype(X)), size(X, 1))) for di in no_offset_view(d)],
         showprogress = false)
 
 Cluster the `N` data points in the `D×N` data matrix `X`
 into `K` clusters via the **K**-**a**ffine-**s**paces (KAS) algorithm
-with corresponding affine space dimensions `d[1],...,d[K]`.
+with corresponding `K` affine space dimensions in `d`.
+`X`, `d`, and `init` (including its basis matrices and bias vectors) may have offset axes. The dimensions in `d` and the initial basis–bias pairs in `init` are matched by position.
 Output is a [`KASResult`](@ref) containing the resulting
 cluster assignments `c[1],...,c[N]`,
 affine space basis matrices `U[1],...,U[K]`,
 bias vectors `b[1],...,b[K]`,
 and metadata about the algorithm run.
+The returned bases, bias vectors, and assignments use one-based indexing. `c[i]` gives the cluster assignment for *i*th column of `X` in input order.
 
-KAS seeks to cluster data points by their affine space
-by minimizing the following total cost
+KAS seeks cluster assignments `c[1],...,c[N]`, affine space basis matrices
+`U[1],...,U[K]`, and bias vectors `b[1],...,b[K]` that minimize the following
+total cost. Here, ``x_i`` is the *i*th column of `X` in input order.
 ```math
-\\sum_{i=1}^N \\| X[:, i] - (U[c[i]] U[c[i]]' (X[:, i] - b[c[i]]) + b[c[i]]) \\|_2^2
+\\sum_{i=1}^N \\| x_i - (U[c[i]] U[c[i]]' (x_i - b[c[i]]) + b[c[i]]) \\|_2^2
 ```
-with respect to the cluster assignments `c[1],...,c[N]`,
-affine space basis matrices `U[1],...,U[K]`,
-and bias vectors `b[1],...,b[K]`.
 
 # Keyword arguments
 - `maxiters::Integer = 100`: maximum number of iterations
 - `rng::AbstractRNG = default_rng()`: random number generator
     (used when reinitializing the affine space for an empty cluster)
 - `init::AbstractVector{<:Tuple{<:AbstractMatrix{TUb},<:AbstractVector{TUb}}}
-    = [(randsubspace(rng, float(eltype(X)), size(X, 1), di), zeros(float(eltype(X)), size(X, 1))) for di in d]`:
+    = [(randsubspace(rng, float(eltype(X)), size(X, 1), di), zeros(float(eltype(X)), size(X, 1))) for di in no_offset_view(d)]`:
     vector of `K` initial pair of affine space basis matrices containing `U[1],...,U[K]`
     and bias vectors containing `b[1],...,b[K]`
     where `TUb` is a floating point type.
@@ -86,22 +86,22 @@ function kas(
         (
             randsubspace(rng, float(eltype(X)), size(X, 1), di),
             zeros(float(eltype(X)), size(X, 1)),
-        ) for di in d
+        ) for di in no_offset_view(d)
     ],
     showprogress::Bool = false,
 ) where {TUb<:Union{AbstractFloat,Complex{<:AbstractFloat}}}
-    # Unpack the initial affine space basis matrices and bias vectors
-    Uinit = first.(init)
-    binit = last.(init)
+    
 
-    # Require one-based indexing
-    Base.require_one_based_indexing(X, d, Uinit, binit)
-    for Uk in Uinit
-        Base.require_one_based_indexing(Uk)
+    if Base.has_offset_axes(X)
+        @warn "KAS returns one-based affine space bases, bias vectors, and cluster assignments."
     end
-    for bk in binit
-        Base.require_one_based_indexing(bk)
-    end
+
+    X = no_offset_view(X)
+    d = no_offset_view(d)
+    init = no_offset_view(init)
+
+    Uinit = map(no_offset_view ∘ first, init)
+    binit = map(no_offset_view ∘ last, init)
 
     # Extract sizes and check that they agree
     K = (only ∘ unique)([length(d), length(Uinit), length(binit)])

@@ -153,10 +153,10 @@ end
     X = reduce(hcat, [Uk * randn(rng, dk, N) for (Uk, dk) in zip(Uinit, d)])
 
     # Offset Arrays with different starting indices
-    X_offset = OffsetArray(X, -1:D-2, 0:2N-1)
+    X_offset = OffsetArray(X, -1:(D-2), 0:(2N-1))
     d_offset = OffsetArray(d, 4:5)
     Uinit_offset = OffsetArray(
-        [OffsetArray(Uk, (-1):(D - 2), 0:(dk - 1)) for (Uk, dk) in zip(Uinit, d)], -2:-1
+        [OffsetArray(Uk, -1:(D - 2), 0:(dk - 1)) for (Uk, dk) in zip(Uinit, d)], -2:-1
     )
 
     result = @test_logs (
