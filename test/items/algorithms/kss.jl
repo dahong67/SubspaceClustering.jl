@@ -139,3 +139,37 @@ end
         @test isempty(filter(l -> l.level == ProgressLogging.ProgressLevel, logger.logs))
     end
 end
+
+@testitem "Offset Arrays" begin
+    using StableRNGs, OffsetArrays, Logging, Test, LinearAlgebra
+
+    rng = StableRNG(5)
+    D, N = 8, 20
+    d = [1, 2]
+
+    Q = svd(randn(rng, D, sum(d))).U
+    Uinit = [Q[:, 1:1], Q[:, 2:3]]
+
+    X = reduce(hcat, [Uk * randn(rng, dk, N) for (Uk, dk) in zip(Uinit, d)])
+
+    # Offset Arrays with different starting indices
+    X_offset = OffsetArray(X, -1:D-2, 0:2N-1)
+    d_offset = OffsetArray(d, 4:5)
+    Uinit_offset = OffsetArray(
+        [OffsetArray(Uk, (-1):(D - 2), 0:(dk - 1)) for (Uk, dk) in zip(Uinit, d)], -2:-1
+    )
+
+    result = @test_logs (
+        :warn, "KSS returns one-based subspace bases and cluster assignments.",
+    ) match_mode = :any begin
+        kss(X_offset, d_offset; Uinit = Uinit_offset)
+    end
+
+    @test axes(result.c, 1) == Base.OneTo(size(X, 2))
+    @test axes(result.U, 1) == Base.OneTo(length(d))
+
+    for (basis, dimension) in zip(result.U, d)
+        @test axes(basis) == (Base.OneTo(size(X, 1)), Base.OneTo(dimension))
+    end
+
+end

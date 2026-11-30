@@ -37,31 +37,33 @@ end
     kss(X::AbstractMatrix{<:Number}, d::AbstractVector{<:Integer};
         maxiters = 100,
         rng = default_rng(),
-        Uinit = [randsubspace(rng, size(X, 1), di) for di in d],
+        Uinit = [randsubspace(rng, float(eltype(X)), size(X, 1), di) for di in no_offset_view(d)],
         showprogress = false)
 
 Cluster the `N` data points in the `D×N` data matrix `X`
 into `K` clusters via the **K**-**s**ub**s**paces (KSS) algorithm
-with corresponding subspace dimensions `d[1],...,d[K]`.
+with corresponding `K` subspace dimensions in `d`.
+`X`, `d`, and `Uinit` (including its basis matrices) may have offset axes. 
+The dimensions in `d` and the initial bases in `Uinit` are matched by position.
 Output is a [`KSSResult`](@ref) containing the resulting
 cluster assignments `c[1],...,c[N]`,
 subspace basis matrices `U[1],...,U[K]`,
 and metadata about the algorithm run.
+The returned bases and assignments use one-based indexing.
+`c[i]` gives the cluster assignment for *i*th column of `X` in input order.
 
-KSS seeks to cluster data points by their subspace
-by minimizing the following total cost
+KSS seeks cluster assignments `c[1],...,c[N]` and subspace basis matrices `U[1],...,U[K]` by minimizing the following total cost. Here ``x_i`` is the *i*th column of `X` in input order and `c[i]` is its cluster assignment.
+
 ```math
-\\sum_{i=1}^N \\| X[:, i] - U[c[i]] U[c[i]]' X[:, i] \\|_2^2
+\\sum_{i=1}^N \\| x_i - U[c[i]] U[c[i]]' x_i \\|_2^2
 ```
-with respect to the cluster assignments `c[1],...,c[N]`
-and subspace basis matrices `U[1],...,U[K]`.
 
 # Keyword arguments
 - `maxiters::Integer = 100`: maximum number of iterations
 - `rng::AbstractRNG = default_rng()`: random number generator
     (used when reinitializing the subspace for an empty cluster)
 - `Uinit::AbstractVector{<:AbstractMatrix{T}}
-    = [randsubspace(rng, float(eltype(X)), size(X, 1), di) for di in d]`:
+    = [randsubspace(rng, float(eltype(X)), size(X, 1), di) for di in no_offset_view(d)]`:
     vector of `K` initial subspace basis matrices to use
     (each `Uinit[k]` should be `D×d[k]` and have eltype `T`
     where `T` is a floating point type)
@@ -76,13 +78,20 @@ function kss(
     rng::AbstractRNG = default_rng(),
     Uinit::AbstractVector{
         <:AbstractMatrix{<:Union{AbstractFloat,Complex{<:AbstractFloat}}},
-    } = [randsubspace(rng, float(eltype(X)), size(X, 1), di) for di in d],
+    } = [randsubspace(rng, float(eltype(X)), size(X, 1), di) for di in no_offset_view(d)],
     showprogress::Bool = false,
 )
-    # Require one-based indexing
-    Base.require_one_based_indexing(X, d, Uinit)
-    for Uk in Uinit
-        Base.require_one_based_indexing(Uk)
+
+    if Base.has_offset_axes(X)
+        @warn "KSS returns one-based subspace bases and cluster assignments."
+    end
+
+    X = no_offset_view(X)
+    d = no_offset_view(d)
+    Uinit = no_offset_view(Uinit)
+
+    if any(Base.has_offset_axes, Uinit)
+        Uinit = map(no_offset_view, Uinit)
     end
 
     # Extract sizes and check that they agree
