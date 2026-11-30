@@ -80,3 +80,27 @@ end
         @test isempty(filter(l -> l.level == ProgressLogging.ProgressLevel, logger.logs))
     end
 end
+
+@testitem "Offset Arrays" begin
+    using LinearAlgebra, OffsetArrays, StableRNGs, Test
+
+    rng = StableRNG(5)
+    X = reduce(hcat, [svd(randn(rng, 100, 2)).U * randn(rng, 2, 40) for _ in 1:3])
+    D, N = size(X)
+    K = 3
+
+    # Offset Array with different starting indices
+    X_offset = OffsetArray(X, -1:(D-2), 0:(N-1))
+
+    result = @test_logs (
+        :warn,
+        "TSC returns one-based affinity, embedding, and cluster assignments.",
+    ) match_mode = :any begin
+        tsc(X_offset, K; rng = rng)
+    end
+
+    sample_axis = Base.OneTo(N)
+    @test axes(result.affinity) == (sample_axis, sample_axis)
+    @test axes(result.embedding) == (Base.OneTo(K), sample_axis)
+    @test axes(result.assignments, 1) == sample_axis
+end

@@ -97,7 +97,7 @@ end
 
         # Checking all the points in X1 are assigned to cluster 1 and all the points in X2 are assigned to cluster 2
         @test all(c[1:N] .== 1)
-        @test all(c[N+1:end] .== 2)
+        @test all(c[(N+1):end] .== 2)
 
         # Confirming the clusters are not empty
         for k in 1:length(d)
@@ -153,5 +153,49 @@ end
             return kas(X, d; showprogress = false, rng = StableRNG(0), maxiters = 10)
         end
         @test isempty(filter(l -> l.level == ProgressLogging.ProgressLevel, logger.logs))
+    end
+end
+
+@testitem "Offset Arrays" begin
+    using LinearAlgebra, OffsetArrays, StableRNGs, Test
+
+    rng = StableRNG(5)
+    D, N = 8, 20
+    d = [1, 2]
+
+    Q = svd(randn(rng, D, sum(d) + 1)).U
+    Uinit = [Q[:, 1:1], Q[:, 2:3]]
+
+    binit = [-2 * Q[:, 4], 2 * Q[:, 4]]
+    X = reduce(
+        hcat,
+        [Uk * randn(rng, dk, N) .+ bk for (Uk, bk, dk) in zip(Uinit, binit, d)],
+    )
+
+    # Offset Arrays with different starting indices
+    X_offset = OffsetArray(X, -1:(D-2), 0:(2N-1))
+    d_offset = OffsetArray(d, 4:5)
+    init_offset = OffsetArray(
+        [
+            (OffsetArray(Uk, -1:(D-2), 0:(dk-1)), OffsetArray(bk, 3:(D+2))) for
+            (Uk, bk, dk) in zip(Uinit, binit, d)
+        ],
+        -2:-1,
+    )
+
+    result = @test_logs (
+        :warn,
+        "KAS returns one-based affine space bases, bias vectors, and cluster assignments.",
+    ) match_mode = :any begin
+        kas(X_offset, d_offset; init = init_offset)
+    end
+
+    @test axes(result.c, 1) == Base.OneTo(size(X, 2))
+    @test axes(result.U, 1) == Base.OneTo(length(d))
+    @test axes(result.b, 1) == Base.OneTo(length(d))
+
+    for (basis, bias, dimension) in zip(result.U, result.b, d)
+        @test axes(basis) == (Base.OneTo(D), Base.OneTo(dimension))
+        @test axes(bias, 1) == Base.OneTo(D)
     end
 end
