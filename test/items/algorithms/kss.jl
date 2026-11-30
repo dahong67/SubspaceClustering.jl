@@ -156,14 +156,15 @@ end
     X_offset = OffsetArray(X, -1:(D-2), 0:(2N-1))
     d_offset = OffsetArray(d, 4:5)
     Uinit_offset = OffsetArray(
-        [OffsetArray(Uk, -1:(D - 2), 0:(dk - 1)) for (Uk, dk) in zip(Uinit, d)], -2:-1
+        [OffsetArray(Uk, -1:(D-2), 0:(dk-1)) for (Uk, dk) in zip(Uinit, d)],
+        -2:-1,
     )
 
-    result = @test_logs (
-        :warn, "KSS returns one-based subspace bases and cluster assignments.",
-    ) match_mode = :any begin
-        kss(X_offset, d_offset; Uinit = Uinit_offset)
-    end
+    result =
+        @test_logs (:warn, "KSS returns one-based subspace bases and cluster assignments.") match_mode =
+            :any begin
+            kss(X_offset, d_offset; Uinit = Uinit_offset)
+        end
 
     @test axes(result.c, 1) == Base.OneTo(size(X, 2))
     @test axes(result.U, 1) == Base.OneTo(length(d))
@@ -171,5 +172,4 @@ end
     for (basis, dimension) in zip(result.U, d)
         @test axes(basis) == (Base.OneTo(size(X, 1)), Base.OneTo(dimension))
     end
-
 end

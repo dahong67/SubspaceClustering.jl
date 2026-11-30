@@ -81,7 +81,6 @@ function kss(
     } = [randsubspace(rng, float(eltype(X)), size(X, 1), di) for di in no_offset_view(d)],
     showprogress::Bool = false,
 )
-
     if Base.has_offset_axes(X)
         @warn "KSS returns one-based subspace bases and cluster assignments."
     end

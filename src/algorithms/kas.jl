@@ -90,8 +90,6 @@ function kas(
     ],
     showprogress::Bool = false,
 ) where {TUb<:Union{AbstractFloat,Complex{<:AbstractFloat}}}
-    
-
     if Base.has_offset_axes(X)
         @warn "KAS returns one-based affine space bases, bias vectors, and cluster assignments."
     end
