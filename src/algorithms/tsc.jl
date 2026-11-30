@@ -42,9 +42,9 @@ end
 
 Cluster the `N` data points in the `D×N` data matrix `X` into `K` clusters
 via the **T**hresholding-based **S**ubspace **C**lustering (TSC) algorithm
-with affinity matrix formed using at most `max_nz` neighbors.
+with affinity matrix formed using at most `max_nz` neighbors. `X` may have offset axes. 
 Output is a [`TSCResult`](@ref) containing the resulting cluster assignments
-with the internally computed affinity matrix, embedding matrix, and K-means runs.
+with the internally computed affinity matrix, embedding matrix, and K-means runs. The returned affinity matrix, embedding, and cluster assignments use one-based indexing. The *i*th row and column of `affinity`, the *i*th column of `embedding`, and `assignments[i]` all correspond to the *i*th column of `X` in input order. 
 
 TSC seeks to cluster data points by treating them as nodes of a weighted graph
 with weights given by a thresholded affinity matrix formed by thresholding the
@@ -72,8 +72,11 @@ function tsc(
     kmeans_opts = (;),
     showprogress::Bool = false,
 )
+    if Base.has_offset_axes(X)
+        @warn "TSC returns one-based affinity, embedding, and cluster assignments."
+    end
+
     # Validate arguments
-    Base.require_one_based_indexing(X)
     1 <= K <= size(X, 2) ||
         throw(ArgumentError("`K` must be between 1 and `N=$(size(X,2))`."))
     max_nz >= 1 || throw(
@@ -132,6 +135,9 @@ function tsc_affinity(
     max_chunksize = 1000,
     showprogress = false,
 )
+    # Convert any offset axes into one-based positions
+    X = no_offset_view(X)
+
     # Precompute normalized data points and extract needed dims
     Y = mapslices(normalize, X; dims = 1)
     N = size(X, 2)
