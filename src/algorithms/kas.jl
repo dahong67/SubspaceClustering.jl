@@ -212,8 +212,25 @@ function kas_assign_clusters!(c, U, b, X)
     # Buffers
     Zbuf = Matrix{T}(undef, maximum(size.(U, 2)), N)
     bx = Vector{T}(undef, N)
-    best = fill(typemax(T), N)
-    
+    best = fill(typemax(real(T)), N)
+
+    for k in eachindex(U)
+        Z = view(Zbuf, 1:size(U[k], 2), :)
+        mul!(Z, U[k]', X)
+        Z .-= U[k]' * b[k]
+        mul!(bx, X', b[k])
+        bb = sum(abs2, b[k])
+
+        for i in eachindex(c, best, bx)
+            score = bb - 2 * real(bx[i]) - sum(abs2, view(Z, :, i))
+            if score < best[i]
+                best[i] = score
+                c[i] = k
+            end
+        end
+    end
+
+    return c
 end
 
 """
