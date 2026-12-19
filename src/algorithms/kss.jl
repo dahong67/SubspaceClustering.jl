@@ -177,9 +177,25 @@ and return this vector of assignments.
 See also [`kss_assign_clusters`](@ref), [`kss`](@ref).
 """
 function kss_assign_clusters!(c, U, X)
-    for (i, xi) in pairs(eachcol(X))
-        c[i] = argmax(sum(abs2, U[k]' * xi) for k in eachindex(U))
+    N = size(X, 2)
+    T = promote_type(eltype(X), eltype((first(U))))
+
+    # Buffers: projections (largest d x N) and best score per point
+    Zbuf = Matrix{T}(undef, maximum(size.(U, 2)), N)
+    best = fill(typemin(real(T)), N)
+
+    for k in eachindex(U)
+        Z = view(Zbuf, 1:size(U[k], 2), :)
+        mul!(Z, U[k]', X)
+        for i in eachindex(c, best)
+            score = sum(abs2, view(Z, :, i))
+            if score > best[i]
+                best[i] = score
+                c[i] = k
+            end
+        end
     end
+
     return c
 end
 
