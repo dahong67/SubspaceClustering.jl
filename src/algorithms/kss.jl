@@ -182,7 +182,7 @@ function kss_assign_clusters!(c, U, X)
 
     # Buffers: projections (largest d x N) and best score per point
     Zbuf = Matrix{T}(undef, maximum(size.(U, 2)), N)
-    best = fill(typemin(T), N)
+    best = fill(typemin(real(T)), N)
 
     for k in eachindex(U)
         Z = view(Zbuf, 1:size(U[k], 2), :)
